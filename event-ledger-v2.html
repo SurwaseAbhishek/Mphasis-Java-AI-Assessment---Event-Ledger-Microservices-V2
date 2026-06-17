@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Event Ledger v2 — API Tester</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Segoe UI', sans-serif; background: #1a1b23; color: #9da3b4; min-height: 100vh; font-size: 13px; }
+
+header {
+  background: #1e2030;
+  border-bottom: 1px solid #252738;
+  padding: 13px 24px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+header h1 { font-size: 15px; font-weight: 700; color: #cdd6f4; }
+header .sub { font-size: 10px; color: #6c7086; background: #181820; padding: 3px 10px; border-radius: 10px; border: 1px solid #252738; }
+header .badge { font-size: 9px; color: #a6e3a1; background: #1e3a2e; padding: 2px 8px; border-radius: 10px; border: 1px solid #2a5a3e; }
+.dots { display: flex; gap: 16px; margin-left: auto; align-items: center; }
+.dot-wrap { display: flex; align-items: center; gap: 6px; font-size: 10px; color: #585b70; }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: #313244; transition: all 0.5s; }
+.dot.up { background: #a6e3a1; box-shadow: 0 0 6px #a6e3a144; }
+.dot.down { background: #f38ba8; }
+
+.layout { display: grid; grid-template-columns: 195px 1fr 345px; height: calc(100vh - 50px); }
+
+.sidebar { background: #181820; border-right: 1px solid #252738; overflow-y: auto; padding: 10px 0; }
+.sb-label { font-size: 9px; font-weight: 700; color: #45475a; text-transform: uppercase; letter-spacing: 1.5px; padding: 10px 14px 3px; }
+.sb-item { display: flex; align-items: center; gap: 7px; padding: 6px 14px; cursor: pointer; font-size: 11px; color: #585b70; transition: all 0.12s; border-left: 2px solid transparent; }
+.sb-item:hover { color: #9da3b4; background: #1e2030; }
+.sb-item.active { color: #89b4fa; border-left-color: #89b4fa; background: #1e2030; }
+.mb { font-size: 9px; font-weight: 700; padding: 1px 5px; border-radius: 3px; min-width: 28px; text-align: center; }
+.mb.g { background: #1e3a2e; color: #a6e3a1; }
+.mb.p { background: #3a2020; color: #fab387; }
+
+.main { overflow-y: auto; padding: 18px 22px; display: flex; flex-direction: column; gap: 12px; }
+
+.run-bar { background: #1e2030; border: 1px solid #252738; border-radius: 8px; padding: 11px 15px; display: flex; align-items: center; gap: 12px; }
+.run-all { background: #3b4261; color: #cdd6f4; border: none; padding: 7px 18px; border-radius: 6px; font-family: inherit; font-size: 11px; font-weight: 700; cursor: pointer; transition: background 0.2s; }
+.run-all:hover { background: #4a527a; }
+.prog-wrap { flex: 1; background: #252738; border-radius: 3px; height: 4px; overflow: hidden; }
+.prog { height: 100%; background: #89b4fa; width: 0%; transition: width 0.3s; }
+.prog-lbl { font-size: 10px; color: #45475a; min-width: 55px; text-align: right; }
+
+.sec-title { font-size: 9px; font-weight: 700; color: #45475a; text-transform: uppercase; letter-spacing: 1.5px; padding-bottom: 7px; border-bottom: 1px solid #252738; }
+
+.card { background: #1e2030; border: 1px solid #252738; border-radius: 7px; overflow: hidden; transition: border-color 0.15s; margin-bottom: 1px; }
+.card:hover { border-color: #313244; }
+.card.pass { border-left: 2px solid #a6e3a1; }
+.card.fail { border-left: 2px solid #f38ba8; }
+.card.running { border-left: 2px solid #f9e2af; }
+
+.ch { display: flex; align-items: center; gap: 8px; padding: 10px 13px; cursor: pointer; }
+.ch:hover { background: #252738; }
+.method { font-size: 9px; font-weight: 700; padding: 2px 6px; border-radius: 3px; }
+.method.GET { background: #1e3a2e; color: #a6e3a1; }
+.method.POST { background: #3a2020; color: #fab387; }
+.curl { font-size: 11px; color: #7f849c; flex: 1; font-family: 'Courier New', monospace; }
+.cname { font-size: 10px; color: #45475a; max-width: 210px; text-align: right; }
+.sicon { font-size: 12px; margin-left: 8px; min-width: 14px; text-align: center; }
+
+.run-btn { background: #252738; color: #7f849c; border: 1px solid #313244; padding: 4px 11px; border-radius: 5px; font-size: 10px; font-family: inherit; cursor: pointer; font-weight: 600; transition: all 0.15s; white-space: nowrap; }
+.run-btn:hover { background: #3b4261; color: #cdd6f4; border-color: #3b4261; }
+
+.cb { display: none; padding: 0 13px 12px; }
+.cb.open { display: block; }
+.cb label { display: block; font-size: 9px; color: #45475a; text-transform: uppercase; letter-spacing: 1px; margin: 8px 0 4px; }
+.body-ed { background: #181820; border: 1px solid #252738; border-radius: 4px; padding: 8px; font-family: 'Courier New', monospace; font-size: 11px; color: #9da3b4; width: 100%; resize: vertical; min-height: 70px; outline: none; }
+.body-ed:focus { border-color: #3b4261; }
+
+.info-box { background: #1e2030; border: 1px solid #252738; border-left: 2px solid #585b70; border-radius: 6px; padding: 9px 13px; font-size: 11px; color: #7f849c; line-height: 1.6; }
+
+/* Pause overlay */
+.pause-overlay { display: none; position: fixed; inset: 0; background: #0d0d12cc; z-index: 999; align-items: center; justify-content: center; }
+.pause-overlay.show { display: flex; }
+.pause-box { background: #1e2030; border: 1px solid #3b4261; border-radius: 10px; padding: 28px 32px; text-align: center; max-width: 380px; }
+.pause-box h2 { font-size: 15px; color: #cdd6f4; margin-bottom: 10px; }
+.pause-box p { font-size: 12px; color: #7f849c; line-height: 1.7; margin-bottom: 20px; }
+.pause-box .step { background: #252738; border-radius: 6px; padding: 8px 14px; margin: 6px 0; font-size: 11px; color: #9da3b4; text-align: left; }
+.pause-box .step strong { color: #f38ba8; }
+.continue-btn { background: #3b4261; color: #cdd6f4; border: none; padding: 9px 24px; border-radius: 6px; font-family: inherit; font-size: 12px; font-weight: 700; cursor: pointer; transition: background 0.2s; margin-top: 6px; }
+.continue-btn:hover { background: #4a527a; }
+
+/* Console */
+.console { background: #181820; border-left: 1px solid #252738; display: flex; flex-direction: column; }
+.con-hdr { padding: 10px 14px; border-bottom: 1px solid #252738; display: flex; align-items: center; justify-content: space-between; background: #1e2030; }
+.con-hdr h3 { font-size: 10px; color: #45475a; font-weight: 700; letter-spacing: 1px; }
+.clr-btn { font-size: 10px; background: none; border: 1px solid #252738; color: #45475a; padding: 2px 9px; border-radius: 4px; cursor: pointer; font-family: inherit; }
+.clr-btn:hover { color: #9da3b4; }
+.con-body { flex: 1; overflow-y: auto; padding: 10px 12px; font-size: 10px; line-height: 1.9; font-family: 'Courier New', monospace; }
+.le { margin-bottom: 2px; }
+.le .t { color: #313244; margin-right: 5px; }
+.le .lbl { font-weight: 700; margin-right: 5px; }
+.le .det { color: #45475a; white-space: pre-wrap; word-break: break-all; font-size: 9.5px; padding-left: 10px; line-height: 1.6; }
+.le.info .lbl { color: #89b4fa; }
+.le.pass .lbl { color: #a6e3a1; }
+.le.fail .lbl { color: #f38ba8; }
+.le.warn .lbl { color: #f9e2af; }
+
+.sum { padding: 9px 14px; border-top: 1px solid #252738; background: #1e2030; display: flex; gap: 14px; font-size: 10px; }
+.sum .sp { color: #a6e3a1; }
+.sum .sf { color: #f38ba8; }
+.sum .st { color: #45475a; }
+
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #313244; border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<!-- Pause modal -->
+<div class="pause-overlay" id="pause-overlay">
+  <div class="pause-box">
+    <h2>⏸ Resilience Test</h2>
+    <p>Stop the Account Service before running these tests to verify graceful degradation.</p>
+    <div class="step"><strong>Step 1</strong> — Go to IntelliJ</div>
+    <div class="step"><strong>Step 2</strong> — Stop Account Service (port 8081)</div>
+    <div class="step"><strong>Step 3</strong> — Come back and click Continue</div>
+    <br>
+    <button class="continue-btn" onclick="resumeAfterPause()">Account Service stopped — Continue</button>
+  </div>
+</div>
+
+<header>
+  <h1>Event Ledger v2 — API Tester</h1>
+  <span class="sub">Mphasis Assessment Enhanced</span>
+  <span class="badge">Circuit Breaker + Retry + Prometheus</span>
+  <div class="dots">
+    <div class="dot-wrap"><div class="dot" id="dg"></div><span>Gateway :8080</span></div>
+    <div class="dot-wrap"><div class="dot" id="da"></div><span>Account :8081</span></div>
+  </div>
+</header>
+
+<div class="layout">
+
+<div class="sidebar">
+  <div class="sb-label">Health</div>
+  <div class="sb-item active" onclick="goto('health')"><span class="mb g">GET</span>Health Checks</div>
+  <div class="sb-label">Observability</div>
+  <div class="sb-item" onclick="goto('obs')"><span class="mb g">GET</span>Metrics & Actuator</div>
+  <div class="sb-label">Core</div>
+  <div class="sb-item" onclick="goto('submit')"><span class="mb p">POST</span>Submit Events</div>
+  <div class="sb-item" onclick="goto('getevt')"><span class="mb g">GET</span>Get Events</div>
+  <div class="sb-label">Requirements</div>
+  <div class="sb-item" onclick="goto('idem')"><span class="mb p">POST</span>Idempotency</div>
+  <div class="sb-item" onclick="goto('ooo')"><span class="mb p">POST</span>Out-of-Order</div>
+  <div class="sb-item" onclick="goto('bal')"><span class="mb g">GET</span>Balance</div>
+  <div class="sb-item" onclick="goto('val')"><span class="mb p">POST</span>Validation</div>
+  <div class="sb-item" onclick="goto('trace')"><span class="mb p">POST</span>Tracing</div>
+  <div class="sb-item" onclick="goto('res')"><span class="mb p">POST</span>Resilience</div>
+</div>
+
+<div class="main" id="main">
+
+  <div class="run-bar">
+    <button class="run-all" onclick="runAll()">▶ Run All Tests</button>
+    <div class="prog-wrap"><div class="prog" id="prog"></div></div>
+    <span class="prog-lbl" id="plbl">0 / 0</span>
+  </div>
+
+  <!-- HEALTH -->
+  <div id="health">
+    <div class="sec-title">Health Checks</div>
+    <div id="c-h1" class="card" data-m="GET" data-u="http://localhost:8080/health" data-x="200" data-k='[{"k":"status","v":"UP"},{"k":"service","v":"event-gateway"}]'>
+      <div class="ch" onclick="tog('c-h1')"><span class="method GET">GET</span><span class="curl">:8080/health</span><span class="cname">Gateway Health</span><button class="run-btn" onclick="e();rc('c-h1')">Run</button><span class="sicon" id="i-c-h1">○</span></div>
+    </div>
+    <div id="c-h2" class="card" data-m="GET" data-u="http://localhost:8081/health" data-x="200" data-k='[{"k":"status","v":"UP"},{"k":"service","v":"account-service"}]'>
+      <div class="ch" onclick="tog('c-h2')"><span class="method GET">GET</span><span class="curl">:8081/health</span><span class="cname">Account Service Health</span><button class="run-btn" onclick="e();rc('c-h2')">Run</button><span class="sicon" id="i-c-h2">○</span></div>
+    </div>
+    <div id="c-h3" class="card" data-m="GET" data-u="http://localhost:8080/actuator/health" data-x="200" data-k='[{"k":"status","v":"UP"}]'>
+      <div class="ch" onclick="tog('c-h3')"><span class="method GET">GET</span><span class="curl">:8080/actuator/health</span><span class="cname">Actuator Health (DB status)</span><button class="run-btn" onclick="e();rc('c-h3')">Run</button><span class="sicon" id="i-c-h3">○</span></div>
+    </div>
+    <div id="c-h4" class="card" data-m="GET" data-u="http://localhost:8081/actuator/health" data-x="200" data-k='[{"k":"status","v":"UP"}]'>
+      <div class="ch" onclick="tog('c-h4')"><span class="method GET">GET</span><span class="curl">:8081/actuator/health</span><span class="cname">Account Actuator Health</span><button class="run-btn" onclick="e();rc('c-h4')">Run</button><span class="sicon" id="i-c-h4">○</span></div>
+    </div>
+    <div id="c-h5" class="card" data-m="GET" data-u="http://localhost:8080/actuator/circuitbreakers" data-x="200" data-k='[{"exists":"circuitBreakers"}]'>
+      <div class="ch" onclick="tog('c-h5')"><span class="method GET">GET</span><span class="curl">:8080/actuator/circuitbreakers</span><span class="cname">Circuit Breaker State</span><button class="run-btn" onclick="e();rc('c-h5')">Run</button><span class="sicon" id="i-c-h5">○</span></div>
+    </div>
+  </div>
+
+  <!-- OBSERVABILITY -->
+  <div id="obs">
+    <div class="sec-title">Req #4 — Observability / Metrics</div>
+    <div class="info-box">Custom Micrometer metrics exposed via Prometheus endpoint. Check for gateway.events.* and account.transactions.* counters.</div>
+    <div id="c-o1" class="card" data-m="GET" data-u="http://localhost:8080/actuator/prometheus" data-x="200" data-k='[{"bodyContains":"gateway_events_submitted"}]'>
+      <div class="ch" onclick="tog('c-o1')"><span class="method GET">GET</span><span class="curl">:8080/actuator/prometheus</span><span class="cname">Gateway Prometheus metrics</span><button class="run-btn" onclick="e();rc('c-o1')">Run</button><span class="sicon" id="i-c-o1">○</span></div>
+    </div>
+    <div id="c-o2" class="card" data-m="GET" data-u="http://localhost:8081/actuator/prometheus" data-x="200" data-k='[{"bodyContains":"account_transactions_applied"}]'>
+      <div class="ch" onclick="tog('c-o2')"><span class="method GET">GET</span><span class="curl">:8081/actuator/prometheus</span><span class="cname">Account Prometheus metrics</span><button class="run-btn" onclick="e();rc('c-o2')">Run</button><span class="sicon" id="i-c-o2">○</span></div>
+    </div>
+    <div id="c-o3" class="card" data-m="GET" data-u="http://localhost:8080/actuator/metrics" data-x="200" data-k='[{"exists":"names"}]'>
+      <div class="ch" onclick="tog('c-o3')"><span class="method GET">GET</span><span class="curl">:8080/actuator/metrics</span><span class="cname">Gateway Metrics list</span><button class="run-btn" onclick="e();rc('c-o3')">Run</button><span class="sicon" id="i-c-o3">○</span></div>
+    </div>
+  </div>
+
+  <!-- SUBMIT -->
+  <div id="submit">
+    <div class="sec-title">Submit Events</div>
+    <div id="c-s1" class="card" data-m="POST" data-u="http://localhost:8080/events" data-x="201" data-k='[{"k":"eventId","v":"evt-001"},{"k":"type","v":"CREDIT"},{"k":"amount","v":500}]' data-b='{"eventId":"evt-001","accountId":"acct-123","type":"CREDIT","amount":500.00,"currency":"USD","eventTimestamp":"2026-05-15T08:00:00Z","metadata":{"source":"mainframe-batch","batchId":"B-9042"}}'>
+      <div class="ch" onclick="tog('c-s1')"><span class="method POST">POST</span><span class="curl">:8080/events</span><span class="cname">CREDIT $500 — acct-123 (evt-001)</span><button class="run-btn" onclick="e();rc('c-s1')">Run</button><span class="sicon" id="i-c-s1">○</span></div>
+      <div class="cb" id="b-c-s1"><label>Request Body</label><textarea class="body-ed" id="e-c-s1">{"eventId":"evt-001","accountId":"acct-123","type":"CREDIT","amount":500.00,"currency":"USD","eventTimestamp":"2026-05-15T08:00:00Z","metadata":{"source":"mainframe-batch","batchId":"B-9042"}}</textarea></div>
+    </div>
+    <div id="c-s2" class="card" data-m="POST" data-u="http://localhost:8080/events" data-x="201" data-k='[{"k":"eventId","v":"evt-002"},{"k":"type","v":"DEBIT"},{"k":"amount","v":150}]' data-b='{"eventId":"evt-002","accountId":"acct-123","type":"DEBIT","amount":150.00,"currency":"USD","eventTimestamp":"2026-05-15T10:00:00Z"}'>
+      <div class="ch" onclick="tog('c-s2')"><span class="method POST">POST</span><span class="curl">:8080/events</span><span class="cname">DEBIT $150 — acct-123 (evt-002)</span><button class="run-btn" onclick="e();rc('c-s2')">Run</button><span class="sicon" id="i-c-s2">○</span></div>
+      <div class="cb" id="b-c-s2"><label>Request Body</label><textarea class="body-ed" id="e-c-s2">{"eventId":"evt-002","accountId":"acct-123","type":"DEBIT","amount":150.00,"currency":"USD","eventTimestamp":"2026-05-15T10:00:00Z"}</textarea></div>
+    </div>
+    <div id="c-s3" class="card" data-m="POST" data-u="http://localhost:8080/events" data-x="201" data-k='[{"k":"eventId","v":"evt-003"},{"k":"type","v":"CREDIT"},{"k":"amount","v":200}]' data-b='{"eventId":"evt-003","accountId":"acct-123","type":"CREDIT","amount":200.00,"currency":"USD","eventTimestamp":"2026-05-15T14:00:00Z"}'>
+      <div class="ch" onclick="tog('c-s3')"><span class="method POST">POST</span><span class="curl">:8080/events</span><span class="cname">CREDIT $200 — acct-123 (evt-003)</span><button class="run-btn" onclick="e();rc('c-s3')">Run</button><span class="sicon" id="i-c-s3">○</span></div>
+      <div class="cb" id="b-c-s3"><label>Request Body</label><textarea class="body-ed" id="e-c-s3">{"eventId":"evt-003","accountId":"acct-123","type":"CREDIT","amount":200.00,"currency":"USD","eventTimestamp":"2026-05-15T14:00:00Z"}</textarea></div>
+    </div>
+  </div>
+
+  <!-- GET -->
+  <div id="getevt">
+    <div class="sec-title">Get Events</div>
+    <div id="c-g1" class="card" data-m="GET" data-u="http://localhost:8080/events/evt-001" data-x="200" data-k='[{"k":"eventId","v":"evt-001"},{"k":"type","v":"CREDIT"}]'>
+      <div class="ch" onclick="tog('c-g1')"><span class="method GET">GET</span><span class="curl">:8080/events/evt-001</span><span class="cname">Get by ID</span><button class="run-btn" onclick="e();rc('c-g1')">Run</button><span class="sicon" id="i-c-g1">○</span></div>
+    </div>
+    <div id="c-g2" class="card" data-m="GET" data-u="http://localhost:8080/events/does-not-exist" data-x="404" data-k='[{"exists":"error"}]'>
+      <div class="ch" onclick="tog('c-g2')"><span class="method GET">GET</span><span class="curl">:8080/events/does-not-exist</span><span class="cname">Unknown event → 404</span><button class="run-btn" onclick="e();rc('c-g2')">Run</button><span class="sicon" id="i-c-g2">○</span></div>
+    </div>
+    <div id="c-g3" class="card" data-m="GET" data-u="http://localhost:8080/events?account=acct-123" data-x="200" data-k='[{"arrLen":3},{"arrOrdered":true}]'>
+      <div class="ch" onclick="tog('c-g3')"><span class="method GET">GET</span><span class="curl">:8080/events?account=acct-123</span><span class="cname">List events (3, chronological)</span><button class="run-btn" onclick="e();rc('c-g3')">Run</button><span class="sicon" id="i-c-g3">○</span></div>
+    </div>
+  </div>
+
+  <!-- IDEMPOTENCY -->
+  <div id="idem">
+    <div class="sec-title">Req #1 — Idempotency</div>
+    <div class="info-box">Same eventId submitted twice must not re-process. Balance stays 550, not 1100. Duplicate counter in metrics increments.</div>
+    <div id="c-i1" class="card" data-m="POST" data-u="http://localhost:8080/events" data-x="201" data-k='[{"k":"eventId","v":"evt-001"},{"k":"amount","v":500}]' data-b='{"eventId":"evt-001","accountId":"acct-123","type":"CREDIT","amount":500.00,"currency":"USD","eventTimestamp":"2026-05-15T08:00:00Z"}'>
+      <div class="ch" onclick="tog('c-i1')"><span class="method POST">POST</span><span class="curl">:8080/events</span><span class="cname">Re-send evt-001 (duplicate)</span><button class="run-btn" onclick="e();rc('c-i1')">Run</button><span class="sicon" id="i-c-i1">○</span></div>
+      <div class="cb" id="b-c-i1"><label>Exact duplicate of evt-001</label><textarea class="body-ed" id="e-c-i1">{"eventId":"evt-001","accountId":"acct-123","type":"CREDIT","amount":500.00,"currency":"USD","eventTimestamp":"2026-05-15T08:00:00Z"}</textarea></div>
+    </div>
+    <div id="c-i2" class="card" data-m="POST" data-u="http://localhost:8080/events" data-x="201" data-k='[{"k":"eventId","v":"evt-002"}]' data-b='{"eventId":"evt-002","accountId":"acct-123","type":"DEBIT","amount":150.00,"currency":"USD","eventTimestamp":"2026-05-15T10:00:00Z"}'>
+      <div class="ch" onclick="tog('c-i2')"><span class="method POST">POST</span><span class="curl">:8080/events</span><span class="cname">Re-send evt-002 DEBIT (duplicate)</span><button class="run-btn" onclick="e();rc('c-i2')">Run</button><span class="sicon" id="i-c-i2">○</span></div>
+      <div class="cb" id="b-c-i2"><label>Exact duplicate of evt-002</label><textarea class="body-ed" id="e-c-i2">{"eventId":"evt-002","accountId":"acct-123","type":"DEBIT","amount":150.00,"currency":"USD","eventTimestamp":"2026-05-15T10:00:00Z"}</textarea></div>
+    </div>
+    <div id="c-i3" class="card" data-m="GET" data-u="http://localhost:8081/accounts/acct-123/balance" data-x="200" data-k='[{"k":"balance","v":550}]'>
+      <div class="ch" onclick="tog('c-i3')"><span class="method GET">GET</span><span class="curl">:8081/accounts/acct-123/balance</span><span class="cname">Balance must still be 550 ✓</span><button class="run-btn" onclick="e();rc('c-i3')">Run</button><span class="sicon" id="i-c-i3">○</span></div>
+    </div>
+  </div>
+
+  <!-- OUT OF ORDER -->
+  <div id="ooo">
+    <div class="sec-title">Req #1 — Out-of-Order Events</div>
+    <div class="info-box">Jan 1 event arrives first, Jan 15 arrives second. List must sort by eventTimestamp — Jan 1 comes first. Balance always correct.</div>
+    <div id="c-oo1" class="card" data-m="POST" data-u="http://localhost:8080/events" data-x="201" data-k='[{"k":"eventId","v":"evt-ooo-A"}]' data-b='{"eventId":"evt-ooo-A","accountId":"acct-456","type":"CREDIT","amount":1000.00,"currency":"USD","eventTimestamp":"2026-01-01T06:00:00Z"}'>
+      <div class="ch" onclick="tog('c-oo1')"><span class="method POST">POST</span><span class="curl">:8080/events</span><span class="cname">evt-ooo-A — Jan 1 (arrives 1st)</span><button class="run-btn" onclick="e();rc('c-oo1')">Run</button><span class="sicon" id="i-c-oo1">○</span></div>
+      <div class="cb" id="b-c-oo1"><label>Body</label><textarea class="body-ed" id="e-c-oo1">{"eventId":"evt-ooo-A","accountId":"acct-456","type":"CREDIT","amount":1000.00,"currency":"USD","eventTimestamp":"2026-01-01T06:00:00Z"}</textarea></div>
+    </div>
+    <div id="c-oo2" class="card" data-m="POST" data-u="http://localhost:8080/events" data-x="201" data-k='[{"k":"eventId","v":"evt-ooo-B"}]' data-b='{"eventId":"evt-ooo-B","accountId":"acct-456","type":"DEBIT","amount":300.00,"currency":"USD","eventTimestamp":"2026-01-15T12:00:00Z"}'>
+      <div class="ch" onclick="tog('c-oo2')"><span class="method POST">POST</span><span class="curl">:8080/events</span><span class="cname">evt-ooo-B — Jan 15 (arrives 2nd)</span><button class="run-btn" onclick="e();rc('c-oo2')">Run</button><span class="sicon" id="i-c-oo2">○</span></div>
+      <div class="cb" id="b-c-oo2"><label>Body</label><textarea class="body-ed" id="e-c-oo2">{"eventId":"evt-ooo-B","accountId":"acct-456","type":"DEBIT","amount":300.00,"currency":"USD","eventTimestamp":"2026-01-15T12:00:00Z"}</textarea></div>
+    </div>
+    <div id="c-oo3" class="card" data-m="GET" data-u="http://localhost:8080/events?account=acct-456" data-x="200" data-k='[{"arrLen":2},{"arrOrdered":true},{"arr0":"evt-ooo-A"}]'>
+      <div class="ch" onclick="tog('c-oo3')"><span class="method GET">GET</span><span class="curl">:8080/events?account=acct-456</span><span class="cname">List — Jan 1 must be first ✓</span><button class="run-btn" onclick="e();rc('c-oo3')">Run</button><span class="sicon" id="i-c-oo3">○</span></div>
+    </div>
+  </div>
+
+  <!-- BALANCE -->
+  <div id="bal">
+    <div class="sec-title">Balance Verification</div>
+    <div class="info-box">acct-123: 500 + 200 − 150 = 550 &nbsp;·&nbsp; acct-456: 1000 − 300 = 700</div>
+    <div id="c-b1" class="card" data-m="GET" data-u="http://localhost:8081/accounts/acct-123/balance" data-x="200" data-k='[{"k":"balance","v":550},{"k":"accountId","v":"acct-123"}]'>
+      <div class="ch" onclick="tog('c-b1')"><span class="method GET">GET</span><span class="curl">:8081/accounts/acct-123/balance</span><span class="cname">acct-123 → expect 550</span><button class="run-btn" onclick="e();rc('c-b1')">Run</button><span class="sicon" id="i-c-b1">○</span></div>
+    </div>
+    <div id="c-b2" class="card" data-m="GET" data-u="http://localhost:8081/accounts/acct-456/balance" data-x="200" data-k='[{"k":"balance","v":700}]'>
+      <div class="ch" onclick="tog('c-b2')"><span class="method GET">GET</span><span class="curl">:8081/accounts/acct-456/balance</span><span class="cname">acct-456 → expect 700</span><button class="run-btn" onclick="e();rc('c-b2')">Run</button><span class="sicon" id="i-c-b2">○</span></div>
+    </div>
+    <div id="c-b3" class="card" data-m="GET" data-u="http://localhost:8081/accounts/acct-123" data-x="200" data-k='[{"k":"transactionCount","v":3},{"k":"balance","v":550}]'>
+      <div class="ch" onclick="tog('c-b3')"><span class="method GET">GET</span><span class="curl">:8081/accounts/acct-123</span><span class="cname">Full details — 3 txns, balance 550</span><button class="run-btn" onclick="e();rc('c-b3')">Run</button><span class="sicon" id="i-c-b3">○</span></div>
+    </div>
+  </div>
+
+  <!-- VALIDATION -->
+  <div id="val">
+    <div class="sec-title">Req #1 — Input Validation</div>
+    <div id="c-v1" class="card" data-m="POST" data-u="http://localhost:8080/events" data-x="400" data-k='[{"k":"error","v":"Validation failed"}]' data-b='{"accountId":"acct-123","type":"CREDIT","amount":100,"currency":"USD","eventTimestamp":"2026-05-15T10:00:00Z"}'>
+      <div class="ch" onclick="tog('c-v1')"><span class="method POST">POST</span><span class="curl">:8080/events</span><span class="cname">Missing eventId → 400</span><button class="run-btn" onclick="e();rc('c-v1')">Run</button><span class="sicon" id="i-c-v1">○</span></div>
+      <div class="cb" id="b-c-v1"><label>Body — no eventId</label><textarea class="body-ed" id="e-c-v1">{"accountId":"acct-123","type":"CREDIT","amount":100,"currency":"USD","eventTimestamp":"2026-05-15T10:00:00Z"}</textarea></div>
+    </div>
+    <div id="c-v2" class="card" data-m="POST" data-u="http://localhost:8080/events" data-x="400" data-k='[{"k":"error","v":"Validation failed"}]' data-b='{"eventId":"evt-v2","accountId":"acct-123","type":"CREDIT","amount":-50,"currency":"USD","eventTimestamp":"2026-05-15T10:00:00Z"}'>
+      <div class="ch" onclick="tog('c-v2')"><span class="method POST">POST</span><span class="curl">:8080/events</span><span class="cname">Negative amount → 400</span><button class="run-btn" onclick="e();rc('c-v2')">Run</button><span class="sicon" id="i-c-v2">○</span></div>
+      <div class="cb" id="b-c-v2"><label>Body — amount: -50</label><textarea class="body-ed" id="e-c-v2">{"eventId":"evt-v2","accountId":"acct-123","type":"CREDIT","amount":-50,"currency":"USD","eventTimestamp":"2026-05-15T10:00:00Z"}</textarea></div>
+    </div>
+    <div id="c-v3" class="card" data-m="POST" data-u="http://localhost:8080/events" data-x="400" data-k='[{"k":"error","v":"Validation failed"}]' data-b='{"eventId":"evt-v3","accountId":"acct-123","type":"TRANSFER","amount":100,"currency":"USD","eventTimestamp":"2026-05-15T10:00:00Z"}'>
+      <div class="ch" onclick="tog('c-v3')"><span class="method POST">POST</span><span class="curl">:8080/events</span><span class="cname">Invalid type TRANSFER → 400</span><button class="run-btn" onclick="e();rc('c-v3')">Run</button><span class="sicon" id="i-c-v3">○</span></div>
+      <div class="cb" id="b-c-v3"><label>Body — type: TRANSFER</label><textarea class="body-ed" id="e-c-v3">{"eventId":"evt-v3","accountId":"acct-123","type":"TRANSFER","amount":100,"currency":"USD","eventTimestamp":"2026-05-15T10:00:00Z"}</textarea></div>
+    </div>
+    <div id="c-v4" class="card" data-m="POST" data-u="http://localhost:8080/events" data-x="400" data-k='[{"k":"error","v":"Validation failed"}]' data-b='{}'>
+      <div class="ch" onclick="tog('c-v4')"><span class="method POST">POST</span><span class="curl">:8080/events</span><span class="cname">Empty body → 400</span><button class="run-btn" onclick="e();rc('c-v4')">Run</button><span class="sicon" id="i-c-v4">○</span></div>
+      <div class="cb" id="b-c-v4"><label>Body</label><textarea class="body-ed" id="e-c-v4">{}</textarea></div>
+    </div>
+  </div>
+
+  <!-- TRACING -->
+  <div id="trace">
+    <div class="sec-title">Req #3 — Distributed Tracing</div>
+    <div class="info-box">X-Trace-Id flows Gateway → Account Service and echoes back in response headers. Both services log it in JSON. Check IntelliJ console.</div>
+    <div id="c-t1" class="card" data-m="POST" data-u="http://localhost:8080/events" data-x="201" data-h='{"X-Trace-Id":"my-trace-abc-999"}' data-k='[{"hdr":"X-Trace-Id","v":"my-trace-abc-999"}]' data-b='{"eventId":"evt-trace-01","accountId":"acct-trace","type":"CREDIT","amount":99.00,"currency":"USD","eventTimestamp":"2026-05-20T10:00:00Z"}'>
+      <div class="ch" onclick="tog('c-t1')"><span class="method POST">POST</span><span class="curl">:8080/events</span><span class="cname">Custom X-Trace-Id echoed back</span><button class="run-btn" onclick="e();rc('c-t1')">Run</button><span class="sicon" id="i-c-t1">○</span></div>
+      <div class="cb" id="b-c-t1"><label>Sends: X-Trace-Id: my-trace-abc-999</label><textarea class="body-ed" id="e-c-t1">{"eventId":"evt-trace-01","accountId":"acct-trace","type":"CREDIT","amount":99.00,"currency":"USD","eventTimestamp":"2026-05-20T10:00:00Z"}</textarea></div>
+    </div>
+    <div id="c-t2" class="card" data-m="POST" data-u="http://localhost:8080/events" data-x="201" data-k='[{"hdrExists":"X-Trace-Id"}]' data-b='{"eventId":"evt-trace-02","accountId":"acct-trace","type":"DEBIT","amount":10.00,"currency":"USD","eventTimestamp":"2026-05-20T12:00:00Z"}'>
+      <div class="ch" onclick="tog('c-t2')"><span class="method POST">POST</span><span class="curl">:8080/events</span><span class="cname">No trace sent → auto-generated</span><button class="run-btn" onclick="e();rc('c-t2')">Run</button><span class="sicon" id="i-c-t2">○</span></div>
+      <div class="cb" id="b-c-t2"><label>No X-Trace-Id header sent</label><textarea class="body-ed" id="e-c-t2">{"eventId":"evt-trace-02","accountId":"acct-trace","type":"DEBIT","amount":10.00,"currency":"USD","eventTimestamp":"2026-05-20T12:00:00Z"}</textarea></div>
+    </div>
+  </div>
+
+  <!-- RESILIENCE -->
+  <div id="res">
+    <div class="sec-title">Req #5 & #6 — Resilience & Graceful Degradation</div>
+    <div class="info-box">Auto-pauses to let you stop Account Service. GET endpoints still work. POST returns 503. Circuit breaker opens after failures.</div>
+    <div id="c-r1" class="card" data-m="GET" data-u="http://localhost:8080/events/evt-001" data-x="200" data-k='[{"k":"eventId","v":"evt-001"}]'>
+      <div class="ch" onclick="tog('c-r1')"><span class="method GET">GET</span><span class="curl">:8080/events/evt-001</span><span class="cname">Account DOWN — GET still works</span><button class="run-btn" onclick="e();rc('c-r1')">Run</button><span class="sicon" id="i-c-r1">○</span></div>
+    </div>
+    <div id="c-r2" class="card" data-m="GET" data-u="http://localhost:8080/events?account=acct-123" data-x="200" data-k='[{"arrMinLen":1}]'>
+      <div class="ch" onclick="tog('c-r2')"><span class="method GET">GET</span><span class="curl">:8080/events?account=acct-123</span><span class="cname">Account DOWN — List still works</span><button class="run-btn" onclick="e();rc('c-r2')">Run</button><span class="sicon" id="i-c-r2">○</span></div>
+    </div>
+    <div id="c-r3" class="card" data-m="POST" data-u="http://localhost:8080/events" data-x="503" data-k='[{"exists":"error"}]' data-b='{"eventId":"evt-down-test","accountId":"acct-123","type":"CREDIT","amount":50.00,"currency":"USD","eventTimestamp":"2026-05-20T15:00:00Z"}'>
+      <div class="ch" onclick="tog('c-r3')"><span class="method POST">POST</span><span class="curl">:8080/events</span><span class="cname">Account DOWN — POST returns 503</span><button class="run-btn" onclick="e();rc('c-r3')">Run</button><span class="sicon" id="i-c-r3">○</span></div>
+      <div class="cb" id="b-c-r3"><label>Body</label><textarea class="body-ed" id="e-c-r3">{"eventId":"evt-down-test","accountId":"acct-123","type":"CREDIT","amount":50.00,"currency":"USD","eventTimestamp":"2026-05-20T15:00:00Z"}</textarea></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- CONSOLE -->
+<div class="console">
+  <div class="con-hdr">
+    <h3>Response Console</h3>
+    <button class="clr-btn" onclick="clr()">Clear</button>
+  </div>
+  <div class="con-body" id="con"></div>
+  <div class="sum">
+    <span class="sp">✓ <span id="pc">0</span> passed</span>
+    <span class="sf">✗ <span id="fc">0</span> failed</span>
+    <span class="st"><span id="tc">0</span> total</span>
+  </div>
+</div>
+
+</div>
+
+<script>
+let pass=0,fail=0,total=0,pauseResolve=null;
+
+function e(){event&&event.stopPropagation();}
+function goto(id){document.getElementById(id).scrollIntoView({behavior:'smooth',block:'start'});}
+function tog(id){const b=document.getElementById('b-'+id);if(b)b.classList.toggle('open');}
+function ts(){return new Date().toLocaleTimeString('en-US',{hour12:false});}
+
+function log(type,lbl,msg,det){
+  const c=document.getElementById('con');
+  const d=document.createElement('div');
+  d.className='le '+type;
+  d.innerHTML=`<span class="t">${ts()}</span><span class="lbl">[${lbl}]</span>${msg}`+(det?`<div class="det">${det}</div>`:'');
+  c.appendChild(d);c.scrollTop=c.scrollHeight;
+}
+
+function clr(){document.getElementById('con').innerHTML='';pass=0;fail=0;total=0;upd();}
+function upd(){document.getElementById('pc').textContent=pass;document.getElementById('fc').textContent=fail;document.getElementById('tc').textContent=total;}
+
+function setState(id,state){
+  document.getElementById(id).className='card '+(state==='pass'?'pass':state==='fail'?'fail':'running');
+  document.getElementById('i-'+id).textContent=state==='pass'?'✓':state==='fail'?'✗':'…';
+}
+
+function showPause(){return new Promise(r=>{pauseResolve=r;document.getElementById('pause-overlay').classList.add('show');});}
+function resumeAfterPause(){document.getElementById('pause-overlay').classList.remove('show');if(pauseResolve){pauseResolve();pauseResolve=null;}}
+
+async function rc(id){
+  const card=document.getElementById(id);
+  const method=card.dataset.m,url=card.dataset.u,expectedStatus=parseInt(card.dataset.x);
+  const checks=JSON.parse(card.dataset.k||'[]');
+  const extraHeaders=JSON.parse(card.dataset.h||'{}');
+  const editor=document.getElementById('e-'+id);
+  const bodyStr=editor?editor.value:card.dataset.b;
+
+  setState(id,'running');
+  log('info','RUN',`${method} <span style="color:#89b4fa">${url}</span>`);
+
+  try{
+    const opts={method,headers:{'Content-Type':'application/json',...extraHeaders}};
+    if(method==='POST'&&bodyStr)opts.body=bodyStr;
+    const res=await fetch(url,opts);
+    const rawText=await res.text();
+    let body={};
+    try{body=JSON.parse(rawText);}catch(ex){}
+    const statusOk=res.status===expectedStatus;
+    log(statusOk?'pass':'fail',`HTTP ${res.status}`,statusOk?`✓ Expected ${expectedStatus}`:`✗ Expected ${expectedStatus}, got ${res.status}`,
+      (typeof body==='object'?JSON.stringify(body,null,2):rawText).substring(0,500));
+    total++;let allPass=statusOk;
+
+    for(const chk of checks){
+      if(chk.k!==undefined){
+        const a=body[chk.k];const ok=a==chk.v;
+        log(ok?'pass':'fail','CHECK',`${ok?'✓':'✗'} body.${chk.k} = ${JSON.stringify(chk.v)} → ${JSON.stringify(a)}`);
+        if(!ok)allPass=false;
+      }
+      if(chk.exists!==undefined){
+        const ok=body[chk.exists]!==undefined;
+        log(ok?'pass':'fail','CHECK',`${ok?'✓':'✗'} body.${chk.exists} exists → ${JSON.stringify(body[chk.exists])}`);
+        if(!ok)allPass=false;
+      }
+      if(chk.bodyContains!==undefined){
+        const ok=rawText.includes(chk.bodyContains);
+        log(ok?'pass':'fail','CHECK',`${ok?'✓':'✗'} response contains "${chk.bodyContains}"`);
+        if(!ok)allPass=false;
+      }
+      if(chk.hdr!==undefined){
+        const a=res.headers.get(chk.hdr);const ok=a===chk.v;
+        log(ok?'pass':'fail','HEADER',`${ok?'✓':'✗'} ${chk.hdr}: "${chk.v}" → "${a}"`);
+        if(!ok)allPass=false;
+      }
+      if(chk.hdrExists!==undefined){
+        const a=res.headers.get(chk.hdrExists);const ok=a!==null&&a!=='';
+        log(ok?'pass':'fail','HEADER',`${ok?'✓':'✗'} ${chk.hdrExists} auto-generated → "${a}"`);
+        if(!ok)allPass=false;
+      }
+      if(chk.arrLen!==undefined){
+        const ok=Array.isArray(body)&&body.length===chk.arrLen;
+        log(ok?'pass':'fail','CHECK',`${ok?'✓':'✗'} array.length == ${chk.arrLen} → ${Array.isArray(body)?body.length:'not array'}`);
+        if(!ok)allPass=false;
+      }
+      if(chk.arrMinLen!==undefined){
+        const ok=Array.isArray(body)&&body.length>=chk.arrMinLen;
+        log(ok?'pass':'fail','CHECK',`${ok?'✓':'✗'} array.length >= ${chk.arrMinLen} → ${Array.isArray(body)?body.length:'not array'}`);
+        if(!ok)allPass=false;
+      }
+      if(chk.arrOrdered!==undefined&&Array.isArray(body)&&body.length>1){
+        let ok=true;
+        for(let i=0;i<body.length-1;i++){if(new Date(body[i].eventTimestamp)>new Date(body[i+1].eventTimestamp)){ok=false;break;}}
+        log(ok?'pass':'fail','CHECK',`${ok?'✓':'✗'} sorted by eventTimestamp ASC`);
+        if(!ok)allPass=false;
+      }
+      if(chk.arr0!==undefined&&Array.isArray(body)){
+        const ok=body[0]&&body[0].eventId===chk.arr0;
+        log(ok?'pass':'fail','CHECK',`${ok?'✓':'✗'} first event.eventId == "${chk.arr0}" → "${body[0]&&body[0].eventId}"`);
+        if(!ok)allPass=false;
+      }
+    }
+
+    setState(id,allPass?'pass':'fail');
+    if(allPass)pass++;else fail++;
+    upd();return allPass;
+
+  }catch(err){
+    log('fail','ERROR','✗ '+err.message,'Make sure both services are running and CorsConfig is applied.');
+    setState(id,'fail');fail++;total++;upd();return false;
+  }
+}
+
+const NORMAL=['c-h1','c-h2','c-h3','c-h4','c-h5','c-o1','c-o2','c-o3','c-s1','c-s2','c-s3','c-g1','c-g2','c-g3','c-i1','c-i2','c-i3','c-oo1','c-oo2','c-oo3','c-b1','c-b2','c-b3','c-v1','c-v2','c-v3','c-v4','c-t1','c-t2'];
+const RESILIENCE=['c-r1','c-r2','c-r3'];
+
+async function runAll(){
+  clr();
+  const all=[...NORMAL,...RESILIENCE];
+  log('info','START',`Running ${all.length} tests...`);
+  const bar=document.getElementById('prog'),lbl=document.getElementById('plbl');
+
+  for(let i=0;i<NORMAL.length;i++){
+    await rc(NORMAL[i]);
+    bar.style.width=((i+1)/all.length*100)+'%';
+    lbl.textContent=(i+1)+' / '+all.length;
+    await new Promise(r=>setTimeout(r,280));
+  }
+
+  log('warn','PAUSE','Waiting for you to stop Account Service...');
+  await showPause();
+  log('info','RESUME','Running resilience tests...');
+  await new Promise(r=>setTimeout(r,500));
+
+  for(let i=0;i<RESILIENCE.length;i++){
+    await rc(RESILIENCE[i]);
+    bar.style.width=((NORMAL.length+i+1)/all.length*100)+'%';
+    lbl.textContent=(NORMAL.length+i+1)+' / '+all.length;
+    await new Promise(r=>setTimeout(r,280));
+  }
+
+  log(fail===0?'pass':'fail','DONE',`${fail===0?'All tests passed':'Some tests failed'} — ${pass} passed, ${fail} failed`);
+  log('warn','NOTE','Remember to restart Account Service in IntelliJ.');
+}
+
+async function checkServices(){
+  for(const[port,dotId]of[['8080','dg'],['8081','da']]){
+    try{const r=await fetch(`http://localhost:${port}/health`,{signal:AbortSignal.timeout(2000)});document.getElementById(dotId).className='dot '+(r.ok?'up':'down');}
+    catch(e){document.getElementById(dotId).className='dot down';}
+  }
+}
+checkServices();setInterval(checkServices,8000);
+</script>
+</body>
+</html>
